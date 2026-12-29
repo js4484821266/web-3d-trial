@@ -411,7 +411,7 @@
       const roomLimit = 5.05;
       const cameraLookOffset = new THREE.Vector3(0, 1.15, 0);
       const turnDuration = 0.1;
-      const turnResponse = Math.LN100 / turnDuration;
+      const turnResponse = Math.log(100) / turnDuration;
       let targetAvatarYaw = Math.PI;
       let isTurning = false;
 
@@ -479,7 +479,7 @@
         if (!orbitMode) return;
         cameraTheta -= event.movementX * 0.0025;
         cameraPhi = THREE.MathUtils.clamp(
-          cameraPhi + event.movementY * 0.0025,
+          cameraPhi - event.movementY * 0.0025,
           0.82,
           1.48,
         );
