@@ -218,7 +218,7 @@
         <span>카메라 회전 모드 전환</span>
       </div>
       <div class="control-row">
-        <span class="keys"><kbd>드래그</kbd></span>
+        <span class="keys"><kbd>마우스</kbd></span>
         <span>회전 모드에서 시점 회전</span>
       </div>
       <div id="camera-status">카메라 고정</div>
@@ -252,8 +252,6 @@
       let cameraTheta = 0;
       let cameraPhi = 1.22;
       let orbitMode = false;
-      let isDragging = false;
-      let lastPointer = { x: 0, y: 0 };
 
       scene.add(new THREE.HemisphereLight("#ffffff", "#d9d8d1", 2.15));
 
@@ -432,38 +430,62 @@
       window.addEventListener("resize", resize);
       resize();
 
-      function toggleOrbit() {
-        orbitMode = !orbitMode;
+      function updateOrbitStatus(message) {
         status.textContent = orbitMode ? "카메라 회전 가능" : "카메라 고정";
         status.classList.toggle("active", orbitMode);
+        if (message) status.textContent = message;
       }
 
-      canvas.addEventListener("contextmenu", (event) => {
+      function toggleOrbit() {
+        if (document.pointerLockElement === canvas) {
+          document.exitPointerLock();
+          return;
+        }
+
+        status.textContent = "카메라 회전 요청 중";
+        try {
+          const request = canvas.requestPointerLock();
+          if (request && typeof request.catch === "function") {
+            request.catch((error) => {
+              orbitMode = false;
+              updateOrbitStatus("카메라 잠금 실패");
+              console.error("Unable to lock the pointer for camera control.", error);
+            });
+          }
+        } catch (error) {
+          orbitMode = false;
+          updateOrbitStatus("카메라 잠금 실패");
+          console.error("Unable to lock the pointer for camera control.", error);
+        }
+      }
+
+      canvas.addEventListener("mousedown", (event) => {
+        if (event.button !== 2) return;
         event.preventDefault();
         toggleOrbit();
       });
+      canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
-      canvas.addEventListener("pointerdown", (event) => {
-        if (!orbitMode || event.button !== 0) return;
-        isDragging = true;
-        lastPointer = { x: event.clientX, y: event.clientY };
-        canvas.setPointerCapture(event.pointerId);
+      document.addEventListener("pointerlockchange", () => {
+        orbitMode = document.pointerLockElement === canvas;
+        updateOrbitStatus();
       });
 
-      canvas.addEventListener("pointermove", (event) => {
-        if (!isDragging) return;
-        const dx = event.clientX - lastPointer.x;
-        const dy = event.clientY - lastPointer.y;
-        lastPointer = { x: event.clientX, y: event.clientY };
-        cameraTheta -= dx * 0.006;
-        cameraPhi = THREE.MathUtils.clamp(cameraPhi + dy * 0.004, 0.82, 1.48);
+      document.addEventListener("pointerlockerror", () => {
+        orbitMode = false;
+        updateOrbitStatus("카메라 잠금 실패");
+        console.error("The browser could not lock the pointer for camera control.");
       });
 
-      function stopDragging() {
-        isDragging = false;
-      }
-      canvas.addEventListener("pointerup", stopDragging);
-      canvas.addEventListener("pointercancel", stopDragging);
+      document.addEventListener("mousemove", (event) => {
+        if (!orbitMode) return;
+        cameraTheta -= event.movementX * 0.0025;
+        cameraPhi = THREE.MathUtils.clamp(
+          cameraPhi + event.movementY * 0.0025,
+          0.82,
+          1.48,
+        );
+      });
 
       window.addEventListener("keydown", (event) => {
         if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.code)) {
