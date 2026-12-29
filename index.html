@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f5f2" />
+    <title>ROOM / 01 — 작은 3D 공간</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        color: #242621;
+        background: #f5f5f2;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        overflow: hidden;
+      }
+
+      #scene {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+
+      .topbar,
+      .controls,
+      .hint {
+        position: fixed;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .topbar {
+        top: clamp(20px, 4vw, 48px);
+        left: clamp(20px, 5vw, 68px);
+        right: clamp(20px, 5vw, 68px);
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+
+      .eyebrow,
+      .section-label {
+        margin: 0 0 10px;
+        color: #767970;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(20px, 3vw, 30px);
+        font-weight: 600;
+        letter-spacing: -0.06em;
+      }
+
+      .coordinates {
+        display: flex;
+        gap: 20px;
+        padding-top: 3px;
+        color: #767970;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+
+      .coordinates span:last-child {
+        color: #242621;
+      }
+
+      .controls {
+        right: clamp(20px, 5vw, 68px);
+        bottom: clamp(22px, 4vw, 48px);
+        width: min(250px, calc(100vw - 40px));
+        padding: 18px 20px 17px;
+        border: 1px solid rgb(36 38 33 / 9%);
+        border-radius: 6px;
+        background: rgb(250 250 247 / 86%);
+        box-shadow: 0 14px 40px rgb(46 48 39 / 6%);
+        backdrop-filter: blur(12px);
+      }
+
+      .section-label {
+        margin-bottom: 13px;
+      }
+
+      .control-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-top: 10px;
+        color: #65685f;
+        font-size: 11px;
+      }
+
+      .keys {
+        display: inline-flex;
+        gap: 3px;
+        min-width: 68px;
+      }
+
+      kbd {
+        display: inline-grid;
+        min-width: 17px;
+        height: 18px;
+        padding: 0 4px;
+        place-items: center;
+        border: 1px solid #dfe0da;
+        border-radius: 3px;
+        background: #fff;
+        color: #373a33;
+        font: inherit;
+        font-size: 9px;
+        font-weight: 600;
+        line-height: 1;
+        box-shadow: 0 1px 0 #e7e8e1;
+      }
+
+      .hint {
+        bottom: clamp(26px, 4vw, 52px);
+        left: clamp(20px, 5vw, 68px);
+        color: #85877f;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+      }
+
+      #camera-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 15px;
+        color: #777a71;
+        font-size: 10px;
+        letter-spacing: 0.05em;
+      }
+
+      #camera-status::before {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #a7aaa0;
+        content: "";
+      }
+
+      #camera-status.active {
+        color: #416a51;
+      }
+
+      #camera-status.active::before {
+        background: #6b9b76;
+        box-shadow: 0 0 0 3px rgb(107 155 118 / 14%);
+      }
+
+      @media (max-width: 560px) {
+        .coordinates {
+          gap: 10px;
+          font-size: 9px;
+        }
+
+        .hint {
+          display: none;
+        }
+
+        .controls {
+          right: 20px;
+          bottom: 20px;
+          width: 210px;
+          padding: 14px 16px;
+        }
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="흰 방 안에 서 있는 3D 캐릭터"></canvas>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">PERSONAL SPACE / 001</p>
+        <h1>작은 방, 나</h1>
+      </div>
+      <div class="coordinates" aria-label="장면 정보">
+        <span>3D STUDY</span>
+        <span>ROOM 01</span>
+      </div>
+    </header>
+    <aside class="controls" aria-label="조작 방법">
+      <p class="section-label">조작 방법</p>
+      <div class="control-row">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        <span>방 안에서 이동</span>
+      </div>
+      <div class="control-row">
+        <span class="keys"><kbd>우클릭</kbd></span>
+        <span>카메라 회전 모드 전환</span>
+      </div>
+      <div class="control-row">
+        <span class="keys"><kbd>드래그</kbd></span>
+        <span>회전 모드에서 시점 회전</span>
+      </div>
+      <div id="camera-status">카메라 고정</div>
+    </aside>
+    <p class="hint">A QUIET PLACE TO BE</p>
+
+    <script type="module">
+      import * as THREE from "three";
+
+      const canvas = document.querySelector("#scene");
+      const status = document.querySelector("#camera-status");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#f5f5f2");
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+
+      const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+      const cameraTarget = new THREE.Vector3();
+      const desiredCameraPosition = new THREE.Vector3();
+      let cameraDistance = 7.2;
+      let cameraTheta = 0;
+      let cameraPhi = 1.22;
+      let orbitMode = false;
+      let isDragging = false;
+      let lastPointer = { x: 0, y: 0 };
+
+      scene.add(new THREE.HemisphereLight("#ffffff", "#d9d8d1", 2.15));
+
+      const keyLight = new THREE.DirectionalLight("#fff5df", 3.2);
+      keyLight.position.set(-4.5, 8, 5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -8;
+      keyLight.shadow.camera.right = 8;
+      keyLight.shadow.camera.top = 8;
+      keyLight.shadow.camera.bottom = -8;
+      keyLight.shadow.normalBias = 0.035;
+      keyLight.shadow.bias = -0.00015;
+      keyLight.shadow.radius = 5;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight("#e3e9ff", 0.85);
+      fillLight.position.set(5, 4, -4);
+      scene.add(fillLight);
+
+      const room = new THREE.Group();
+      scene.add(room);
+      const floorMaterial = new THREE.MeshStandardMaterial({
+        color: "#ecece7",
+        roughness: 0.92,
+      });
+      const wallMaterial = new THREE.MeshStandardMaterial({
+        color: "#fafaf7",
+        roughness: 0.95,
+      });
+      const backWallMaterial = new THREE.MeshStandardMaterial({
+        color: "#f3f3ef",
+        roughness: 0.95,
+      });
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 12),
+        floorMaterial,
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.025;
+      floor.receiveShadow = true;
+      room.add(floor);
+
+      const backWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 7),
+        backWallMaterial,
+      );
+      backWall.position.set(0, 3.475, -6);
+      backWall.receiveShadow = true;
+      room.add(backWall);
+
+      const sideWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 7),
+        wallMaterial,
+      );
+      sideWall.rotation.y = Math.PI / 2;
+      sideWall.position.set(-6, 3.475, 0);
+      sideWall.receiveShadow = true;
+      room.add(sideWall);
+
+      const ceiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 12),
+        wallMaterial,
+      );
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = 7;
+      room.add(ceiling);
+
+      const edgeMaterial = new THREE.MeshStandardMaterial({
+        color: "#e0e1da",
+        roughness: 0.85,
+      });
+      const baseboardGeometry = new THREE.BoxGeometry(12, 0.08, 0.08);
+      const backBaseboard = new THREE.Mesh(baseboardGeometry, edgeMaterial);
+      backBaseboard.position.set(0, 0.04, -5.95);
+      room.add(backBaseboard);
+      const sideBaseboard = new THREE.Mesh(baseboardGeometry, edgeMaterial);
+      sideBaseboard.rotation.y = Math.PI / 2;
+      sideBaseboard.position.set(-5.95, 0.04, 0);
+      room.add(sideBaseboard);
+
+      function makeBox(parent, size, material, position) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(...size),
+          material,
+        );
+        mesh.position.set(...position);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      const avatar = new THREE.Group();
+      scene.add(avatar);
+      const skin = new THREE.MeshStandardMaterial({
+        color: "#d9a77f",
+        roughness: 0.82,
+      });
+      const hair = new THREE.MeshStandardMaterial({
+        color: "#39342f",
+        roughness: 0.9,
+      });
+      const shirt = new THREE.MeshStandardMaterial({
+        color: "#536e76",
+        roughness: 0.88,
+      });
+      const shirtDetail = new THREE.MeshStandardMaterial({
+        color: "#e6e9e3",
+        roughness: 0.8,
+      });
+      const pants = new THREE.MeshStandardMaterial({
+        color: "#333e4b",
+        roughness: 0.9,
+      });
+      const shoes = new THREE.MeshStandardMaterial({
+        color: "#f0eee7",
+        roughness: 0.82,
+      });
+
+      makeBox(avatar, [0.62, 0.66, 0.36], shirt, [0, 1.13, 0]);
+      makeBox(avatar, [0.32, 0.14, 0.035], shirtDetail, [0, 1.4, 0.198]);
+      makeBox(avatar, [0.43, 0.46, 0.4], skin, [0, 1.78, 0]);
+      makeBox(avatar, [0.45, 0.15, 0.41], hair, [0, 1.97, -0.005]);
+      makeBox(avatar, [0.07, 0.08, 0.035], hair, [-0.16, 1.83, 0.216]);
+      makeBox(avatar, [0.07, 0.08, 0.035], hair, [0.16, 1.83, 0.216]);
+      const leftArm = makeBox(avatar, [0.2, 0.64, 0.28], shirt, [
+        -0.42, 1.13, 0,
+      ]);
+      const rightArm = makeBox(avatar, [0.2, 0.64, 0.28], shirt, [
+        0.42, 1.13, 0,
+      ]);
+      const leftLeg = makeBox(avatar, [0.26, 0.67, 0.31], pants, [
+        -0.17, 0.47, 0,
+      ]);
+      const rightLeg = makeBox(avatar, [0.26, 0.67, 0.31], pants, [
+        0.17, 0.47, 0,
+      ]);
+      makeBox(avatar, [0.29, 0.14, 0.38], shoes, [-0.17, 0.11, 0.035]);
+      makeBox(avatar, [0.29, 0.14, 0.38], shoes, [0.17, 0.11, 0.035]);
+
+      const footShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.7, 48),
+        new THREE.MeshBasicMaterial({
+          color: "#45463f",
+          transparent: true,
+          opacity: 0.08,
+          depthWrite: false,
+        }),
+      );
+      footShadow.rotation.x = -Math.PI / 2;
+      footShadow.position.y = 0.008;
+      scene.add(footShadow);
+
+      const keys = new Set();
+      const clock = new THREE.Clock();
+      const movement = new THREE.Vector3();
+      const roomLimit = 5.05;
+      const cameraLookOffset = new THREE.Vector3(0, 1.15, 0);
+
+      function resize() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const aspect = width / height;
+        camera.aspect = aspect;
+        cameraDistance = aspect < 0.72 ? 9.1 : aspect < 1 ? 8.2 : 7.2;
+        camera.position.set(0, 3.7, cameraDistance);
+        camera.lookAt(0, 1.1, 0);
+        renderer.setSize(width, height, false);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function toggleOrbit() {
+        orbitMode = !orbitMode;
+        status.textContent = orbitMode ? "카메라 회전 가능" : "카메라 고정";
+        status.classList.toggle("active", orbitMode);
+        canvas.style.cursor = orbitMode ? "grab" : "default";
+      }
+
+      canvas.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        toggleOrbit();
+      });
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (!orbitMode || event.button !== 0) return;
+        isDragging = true;
+        lastPointer = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.style.cursor = "grabbing";
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (!isDragging) return;
+        const dx = event.clientX - lastPointer.x;
+        const dy = event.clientY - lastPointer.y;
+        lastPointer = { x: event.clientX, y: event.clientY };
+        cameraTheta -= dx * 0.006;
+        cameraPhi = THREE.MathUtils.clamp(cameraPhi + dy * 0.004, 0.82, 1.48);
+      });
+
+      function stopDragging() {
+        isDragging = false;
+        canvas.style.cursor = orbitMode ? "grab" : "default";
+      }
+      canvas.addEventListener("pointerup", stopDragging);
+      canvas.addEventListener("pointercancel", stopDragging);
+
+      window.addEventListener("keydown", (event) => {
+        if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.code)) {
+          event.preventDefault();
+          keys.add(event.code);
+        }
+      });
+      window.addEventListener("keyup", (event) => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+        const forward =
+          Number(keys.has("KeyW") || keys.has("ArrowUp")) -
+          Number(keys.has("KeyS") || keys.has("ArrowDown"));
+        const side =
+          Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+          Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+        movement.set(side, 0, -forward);
+        const isMoving = movement.lengthSq() > 0;
+
+        if (isMoving) {
+          movement.normalize();
+          avatar.position.addScaledVector(movement, delta * 2.4);
+          avatar.position.x = THREE.MathUtils.clamp(
+            avatar.position.x,
+            -roomLimit,
+            roomLimit,
+          );
+          avatar.position.z = THREE.MathUtils.clamp(
+            avatar.position.z,
+            -roomLimit,
+            roomLimit,
+          );
+          avatar.rotation.y = Math.atan2(movement.x, movement.z);
+        }
+
+        const walk = clock.elapsedTime * 8;
+        leftArm.rotation.x = isMoving ? Math.sin(walk) * 0.48 : 0;
+        rightArm.rotation.x = isMoving ? -Math.sin(walk) * 0.48 : 0;
+        leftLeg.rotation.x = isMoving ? -Math.sin(walk) * 0.38 : 0;
+        rightLeg.rotation.x = isMoving ? Math.sin(walk) * 0.38 : 0;
+        avatar.position.y = isMoving
+          ? Math.abs(Math.sin(walk)) * 0.035
+          : Math.sin(clock.elapsedTime * 1.4) * 0.012;
+
+        cameraTarget.copy(avatar.position).add(cameraLookOffset);
+        const sinPhi = Math.sin(cameraPhi);
+        desiredCameraPosition.set(
+          cameraTarget.x +
+            cameraDistance * sinPhi * Math.sin(cameraTheta),
+          cameraTarget.y + cameraDistance * Math.cos(cameraPhi),
+          cameraTarget.z + cameraDistance * sinPhi * Math.cos(cameraTheta),
+        );
+        camera.position.lerp(desiredCameraPosition, 1 - Math.exp(-delta * 5));
+        camera.lookAt(cameraTarget);
+        footShadow.position.x = avatar.position.x;
+        footShadow.position.z = avatar.position.z;
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    </script>
+  </body>
+</html>
