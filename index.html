@@ -218,8 +218,8 @@
         <span>카메라 회전 모드 전환</span>
       </div>
       <div class="control-row">
-        <span class="keys"><kbd>마우스</kbd></span>
-        <span>회전 모드에서 시점 회전</span>
+        <span class="keys"><kbd>커서 이동</kbd></span>
+        <span>드래그 없이 시점 회전</span>
       </div>
       <div id="camera-status">카메라 고정</div>
     </aside>
@@ -413,9 +413,9 @@
       const roomLimit = 5.05;
       const cameraLookOffset = new THREE.Vector3(0, 1.15, 0);
       const turnDuration = 0.1;
+      const turnResponse = Math.LN100 / turnDuration;
       let targetAvatarYaw = Math.PI;
-      let turnStartYaw = Math.PI;
-      let turnElapsed = turnDuration;
+      let isTurning = false;
 
       function resize() {
         const width = window.innerWidth;
@@ -496,6 +496,13 @@
       window.addEventListener("keyup", (event) => keys.delete(event.code));
       window.addEventListener("blur", () => keys.clear());
 
+      function angleDifference(target, current) {
+        return Math.atan2(
+          Math.sin(target - current),
+          Math.cos(target - current),
+        );
+      }
+
       function animate() {
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
@@ -530,25 +537,21 @@
             roomLimit,
           );
           const nextYaw = Math.atan2(movement.x, movement.z);
-          if (Math.abs(Math.atan2(
-            Math.sin(nextYaw - targetAvatarYaw),
-            Math.cos(nextYaw - targetAvatarYaw),
-          )) > 0.001) {
-            turnStartYaw = avatar.rotation.y;
-            targetAvatarYaw = nextYaw;
-            turnElapsed = 0;
-          }
+          targetAvatarYaw = nextYaw;
+          isTurning = true;
         }
 
-        if (turnElapsed < turnDuration) {
-          turnElapsed = Math.min(turnElapsed + delta, turnDuration);
-          const progress = turnElapsed / turnDuration;
-          const easedProgress = progress * progress * (3 - 2 * progress);
-          const yawDifference = Math.atan2(
-            Math.sin(targetAvatarYaw - turnStartYaw),
-            Math.cos(targetAvatarYaw - turnStartYaw),
+        if (isTurning) {
+          const yawDifference = angleDifference(
+            targetAvatarYaw,
+            avatar.rotation.y,
           );
-          avatar.rotation.y = turnStartYaw + yawDifference * easedProgress;
+          avatar.rotation.y +=
+            yawDifference * (1 - Math.exp(-turnResponse * delta));
+          if (Math.abs(yawDifference) < 0.001) {
+            avatar.rotation.y = targetAvatarYaw;
+            isTurning = false;
+          }
         }
 
         const walk = clock.elapsedTime * 8;
